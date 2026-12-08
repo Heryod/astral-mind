@@ -1,13 +1,13 @@
 # Repository infrastructure, core movegen, UCI, and test suite
 *                  @Heryod
 /.github/          @Heryod
-/src/core/         @Heryod
-/src/uci/          @Heryod
+/src/core/         @AI10101
+/src/uci/          @AI10101
 /tests/            @Heryod
 /CMakeLists.txt    @Heryod
 
 # Evaluation Team
-/src/eval/         @eval-lead
+/src/eval/         @AI10101
 
 # Search Team
-/src/search/       @search-lead
+/src/search/       @Ryspl
