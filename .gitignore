@@ -1,0 +1,8 @@
+build/
+build-*/
+*.o
+*.out
+astral-mind
+.vscode/
+.idea/
+.DS_Store

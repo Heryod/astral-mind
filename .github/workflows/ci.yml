@@ -1,0 +1,28 @@
+name: Build & Perft CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  build-and-perft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure & Build (Debug + BMI2 + Sanitizers)
+        run: |
+          cmake -B build-debug -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-mbmi2 -fsanitize=address,undefined -Wall -Wextra"
+          cmake --build build-debug -j
+
+      - name: Run Perft Suite
+        run: ctest --test-dir build-debug --output-on-failure
+
+      - name: Build Release (BMI2)
+        run: |
+          cmake -B build-release -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS="-O3 -mbmi2 -DNDEBUG"
+          cmake --build build-release -j

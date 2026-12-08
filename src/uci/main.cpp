@@ -1,12 +1,12 @@
-#include "movegen/attacks.hpp"
-#include "movegen/fen.hpp"
-#include "movegen/legality.hpp"
-#include "movegen/magic.hpp"
-#include "movegen/move.hpp"
-#include "movegen/perft.hpp"
-#include "movegen/movegen.hpp"
-#include "movegen/position.hpp"
-#include "search.hpp"
+#include "core/attacks.hpp"
+#include "core/fen.hpp"
+#include "core/legality.hpp"
+#include "core/magic.hpp"
+#include "core/move.hpp"
+#include "core/perft.hpp"
+#include "core/movegen.hpp"
+#include "core/position.hpp"
+#include "search/search.hpp"
 
 #include <iostream>
 #include <sstream>

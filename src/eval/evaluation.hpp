@@ -1,4 +1,4 @@
-#include "movegen/position.hpp"
+#include "core/position.hpp"
 
 
 constexpr int16_t pieceScore[5] = {10, 30, 33, 50, 90};

@@ -1,7 +1,7 @@
-#include "movegen/move.hpp"
-#include "movegen/position.hpp"
-#include "movegen/movegen.hpp"
-#include "evaluation.hpp"
+#include "core/move.hpp"
+#include "core/position.hpp"
+#include "core/movegen.hpp"
+#include "eval/evaluation.hpp"
 #include <cstdint>
 
 
