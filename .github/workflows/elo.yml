@@ -1,0 +1,218 @@
+name: Astral-Mind Elo Gauntlet
+
+on:
+  #? Manual via PR comment: /elo, /elo starter, /elo club, /elo master, /elo gm
+  issue_comment:
+    types: [created]
+
+  #? Manual via Actions tab
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: "Branch, tag, or commit SHA to rate"
+        required: true
+        default: "main"
+        type: string
+      tier:
+        description: "Opponent strength tier (Stockfish UCI_Elo)"
+        required: true
+        default: "starter"
+        type: choice
+        options:
+          - starter
+          - club
+          - master
+          - gm
+      rounds_per_bot:
+        description: "Opening pairs per opponent (x2 games x 3 bots)"
+        required: true
+        default: "50"
+        type: string
+      tc:
+        description: "Time control (e.g. 10+0.1)"
+        required: true
+        default: "10+0.1"
+        type: string
+
+concurrency:
+  group: azure-chess-vm-lock
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+env:
+  AZURE_RG: "rg-astral-mind"
+  AZURE_VM: "vm-astral-mind"
+  BOOK_PATH: "/opt/chess-books/UHO_Lichess_4852_v1.epd"
+  STOCKFISH_BIN: "/usr/games/stockfish"
+  CONCURRENCY: "3" # Standard_F4s_v2 (4 vCPU)
+
+jobs:
+  prepare-and-start-vm:
+    runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request &&
+       startsWith(github.event.comment.body, '/elo') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    outputs:
+      target_ref: ${{ steps.params.outputs.target_ref }}
+      pr_number: ${{ steps.params.outputs.pr_number }}
+      tier: ${{ steps.params.outputs.tier }}
+      rounds_per_bot: ${{ steps.params.outputs.rounds_per_bot }}
+      tc: ${{ steps.params.outputs.tc }}
+    steps:
+      - name: Resolve target ref and gauntlet tier
+        id: params
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TIER="starter"
+          ROUNDS="50"
+          TC="10+0.1"
+          PR_NUM=""
+
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            TARGET_REF="${{ github.event.inputs.target_branch }}"
+            TIER="${{ github.event.inputs.tier }}"
+            ROUNDS="${{ github.event.inputs.rounds_per_bot }}"
+            TC="${{ github.event.inputs.tc }}"
+          elif [ "${{ github.event_name }}" == "issue_comment" ]; then
+            PR_NUM="${{ github.event.issue.number }}"
+            gh api "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content="eyes" || true
+
+            PR_JSON=$(gh pr view "$PR_NUM" --repo "${{ github.repository }}" --json headRefOid,isCrossRepository)
+            IS_FORK=$(echo "$PR_JSON" | jq -r '.isCrossRepository')
+            if [ "$IS_FORK" == "true" ]; then
+              echo "Blocked: PR from external fork."
+              exit 1
+            fi
+            TARGET_REF=$(echo "$PR_JSON" | jq -r '.headRefOid')
+
+            COMMENT="${{ github.event.comment.body }}"
+            if echo "$COMMENT" | grep -qi "club"; then TIER="club"; fi
+            if echo "$COMMENT" | grep -qi "master"; then TIER="master"; fi
+            if echo "$COMMENT" | grep -qi "gm"; then TIER="gm"; fi
+          fi
+
+          echo "target_ref=$TARGET_REF" >> "$GITHUB_OUTPUT"
+          echo "pr_number=$PR_NUM" >> "$GITHUB_OUTPUT"
+          echo "tier=$TIER" >> "$GITHUB_OUTPUT"
+          echo "rounds_per_bot=$ROUNDS" >> "$GITHUB_OUTPUT"
+          echo "tc=$TC" >> "$GITHUB_OUTPUT"
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Start Azure Benchmark VM
+        run: |
+          az vm start --resource-group "$AZURE_RG" --name "$AZURE_VM"
+          sleep 15
+
+  run-elo-gauntlet:
+    needs: prepare-and-start-vm
+    runs-on: [self-hosted, linux, azure-chess]
+    timeout-minutes: 180
+    steps:
+      - name: Checkout target revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-and-start-vm.outputs.target_ref }}
+          clean: true
+
+      - name: Build Astral-Mind (Release + native CPU)
+        run: |
+          cmake -S . -B build-elo -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS="-O3 -march=native -DNDEBUG"
+          cmake --build build-elo --target astral-mind -j$(nproc)
+          cp build-elo/astral-mind ./astral-mind
+          chmod +x ./astral-mind
+
+      - name: Verify Stockfish and UCI compliance
+        run: |
+          test -x "$STOCKFISH_BIN" || { echo "Missing $STOCKFISH_BIN — install stockfish on the Azure VM."; exit 1; }
+          fastchess --compliance ./astral-mind
+
+      - name: Run Fastchess Elo Gauntlet
+        run: |
+          TIER="${{ needs.prepare-and-start-vm.outputs.tier }}"
+          ROUNDS="${{ needs.prepare-and-start-vm.outputs.rounds_per_bot }}"
+          TC="${{ needs.prepare-and-start-vm.outputs.tc }}"
+
+          case "$TIER" in
+            starter) E1=1320; E2=1450; E3=1600 ;;
+            club)    E1=1600; E2=1800; E3=2000 ;;
+            master)  E1=2100; E2=2300; E3=2500 ;;
+            gm)      E1=2600; E2=2800; E3=3000 ;;
+          esac
+
+          echo "Running tier=$TIER (SF-$E1, SF-$E2, SF-$E3), rounds=$ROUNDS/bot, tc=$TC"
+          rm -f elo_gauntlet.pgn
+
+          fastchess \
+            -tournament gauntlet -seeds 1 \
+            -engine cmd=./astral-mind name=AstralMind \
+            -engine cmd="$STOCKFISH_BIN" name="SF-$E1" option.UCI_LimitStrength=true option.UCI_Elo="$E1" option.Threads=1 option.Hash=16 \
+            -engine cmd="$STOCKFISH_BIN" name="SF-$E2" option.UCI_LimitStrength=true option.UCI_Elo="$E2" option.Threads=1 option.Hash=16 \
+            -engine cmd="$STOCKFISH_BIN" name="SF-$E3" option.UCI_LimitStrength=true option.UCI_Elo="$E3" option.Threads=1 option.Hash=16 \
+            -each tc="$TC" \
+            -openings file="$BOOK_PATH" format=epd order=random \
+            -rounds "$ROUNDS" -games 2 -repeat \
+            -concurrency "$CONCURRENCY" \
+            -recover \
+            -pgnout file=elo_gauntlet.pgn
+
+      - name: Calculate Anchored Elo & Publish Summary
+        run: |
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          python3 scripts/calc_elo.py elo_gauntlet.pgn \
+            --hero AstralMind \
+            --ref "${{ needs.prepare-and-start-vm.outputs.target_ref }}" \
+            --tier "${{ needs.prepare-and-start-vm.outputs.tier }}" \
+            --tc "${{ needs.prepare-and-start-vm.outputs.tc }}" \
+            --run-url "$RUN_URL" \
+            > elo_report.md
+
+          cat elo_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload PGN Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elo-gauntlet-${{ needs.prepare-and-start-vm.outputs.tier }}-${{ github.run_id }}
+          path: elo_gauntlet.pgn
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Post Elo report to Pull Request
+        if: always() && needs.prepare-and-start-vm.outputs.pr_number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ needs.prepare-and-start-vm.outputs.pr_number }}
+        run: |
+          if [ -f elo_report.md ]; then
+            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body-file elo_report.md
+          else
+            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "### ❌ Elo Gauntlet failed — check the Actions logs."
+          fi
+
+  stop-vm:
+    needs: [prepare-and-start-vm, run-elo-gauntlet]
+    if: always() && needs.prepare-and-start-vm.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deallocate Azure Benchmark VM
+        run: |
+          az vm deallocate --resource-group "$AZURE_RG" --name "$AZURE_VM"
