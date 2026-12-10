@@ -67,7 +67,7 @@ int main() {
     {
         if (input == "uci")
         {
-            std::cout << "id name Crimson Fury\n";
+            std::cout << "id name Astral-Mind\n";
             std::cout << "id author AI10101\n";
             std::cout << "uciok\n";
         }
@@ -108,7 +108,7 @@ int main() {
         }
         else if (input.rfind("go", 0) == 0)
         {
-            move bestMove = pos.WhiteToMove ? Search<true>(pos, 5, true) : Search<false>(pos, 5, true);
+            move bestMove = pos.WhiteToMove ? Search<true>(pos, 3, true) : Search<false>(pos, 3, true);
             std::cout << "bestmove " << ToUci(bestMove) << "\n";
         }
         else if (input == "d")

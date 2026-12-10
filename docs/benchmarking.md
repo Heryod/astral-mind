@@ -9,7 +9,7 @@ We uses **Fastchess** on a dedicated **Azure VM** (`Standard_F4s_v2`, 4 vCPU) ma
 Every benchmark run follows a 3-stage pipeline defined in `.github/workflows/benchmark.yml`:
 
 1. **Provision (`prepare-and-start-vm`)** ~ Runs on a standard GitHub runner. It validates permissions, parses the selected preset and branches, and powers on the Azure VM (`vm-astral-mind`).
-2. **Benchmark (`run-fastchess`)** ~ Runs on our self-hosted Azure VM (`azure-chess`). It checks out both the **New** and **Base** revisions, compiles them in Release mode (`-O3 -march=native`), verifies UCI protocol compliance (`fastchess --compliance`), and plays a paired-opening match using `UHO_Lichess_4852_v1.epd` (each opening is played twice with reversed colors).
+2. **Benchmark (`run-fastchess`)** ~ Runs on our self-hosted Azure VM (`azure-chess`). It checks out both the **New** and **Base** revisions, compiles the `astral-mind` target in Release mode (`-O3 -march=native -DNDEBUG`), enables BMI2 on x86-64 via CMake, verifies UCI protocol compliance (`fastchess --compliance`), and plays a paired-opening match using `UHO_Lichess_4852_v1.epd` (each opening is played twice with reversed colors).
 3. **Teardown (`stop-vm`)** ~ Runs automatically regardless of whether the match passed or failed, deallocating the Azure VM so compute billing stops immediately.
 
 > **Queueing & Security:** A global concurrency lock (`azure-chess-vm-lock`) queues multiple requests so two benchmarks never compete for CPU on the same VM. For security, PRs from external forks cannot trigger the self-hosted runner.

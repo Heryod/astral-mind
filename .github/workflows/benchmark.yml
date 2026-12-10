@@ -152,13 +152,13 @@ jobs:
           # --- ADJUST FOR YOUR BUILD SYSTEM (CMake / Make) ---
           cmake -S engine-new -B build-new -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_FLAGS="-O3 -march=native"
-          cmake --build build-new -j$(nproc)
+            -DCMAKE_CXX_FLAGS="-O3 -march=native -DNDEBUG"
+          cmake --build build-new --target astral-mind -j$(nproc)
 
           cmake -S engine-base -B build-base -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_FLAGS="-O3 -march=native"
-          cmake --build build-base -j$(nproc)
+            -DCMAKE_CXX_FLAGS="-O3 -march=native -DNDEBUG"
+          cmake --build build-base --target astral-mind -j$(nproc)
 
           # Copy binaries to a common location (adjust executable name if needed)
           cp build-new/astral-mind ./astral-new
