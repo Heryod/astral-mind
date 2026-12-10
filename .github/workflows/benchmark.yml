@@ -10,7 +10,7 @@ on:
   issue_comment:
     types: [created]
 
-  #? anual via Actions tab
+  #? Manual via Actions tab
   workflow_dispatch:
     inputs:
       test_branch:
@@ -149,7 +149,6 @@ jobs:
 
       - name: Build both engines (Release + native CPU)
         run: |
-          # --- ADJUST FOR YOUR BUILD SYSTEM (CMake / Make) ---
           cmake -S engine-new -B build-new -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_FLAGS="-O3 -march=native -DNDEBUG"
@@ -160,7 +159,6 @@ jobs:
             -DCMAKE_CXX_FLAGS="-O3 -march=native -DNDEBUG"
           cmake --build build-base --target astral-mind -j$(nproc)
 
-          # Copy binaries to a common location (adjust executable name if needed)
           cp build-new/astral-mind ./astral-new
           cp build-base/astral-mind ./astral-base
           chmod +x ./astral-new ./astral-base
