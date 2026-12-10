@@ -1,0 +1,255 @@
+name: Astral-Mind Benchmark (Fastchess)
+
+on:
+  #? Automatic: every PR targeting main (dev -> main)
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+  #? Manual via PR comment: /test, /test quick, /test ltc, /test fixed
+  issue_comment:
+    types: [created]
+
+  #? anual via Actions tab
+  workflow_dispatch:
+    inputs:
+      test_branch:
+        description: "New version (branch or commit SHA)"
+        required: true
+        default: "dev"
+        type: string
+      base_branch:
+        description: "Baseline version (branch or commit SHA)"
+        required: true
+        default: "main"
+        type: string
+      preset:
+        description: "Benchmark preset"
+        required: true
+        default: "stc"
+        type: choice
+        options:
+          - quick
+          - stc
+          - ltc
+          - fixed
+      rounds:
+        description: "Number of opening pairs (x2 games = max games)"
+        required: true
+        default: "10000"
+        type: string
+
+concurrency:
+  group: azure-chess-vm-lock
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+env:
+  AZURE_RG: "rg-astral-mind"
+  AZURE_VM: "vm-astral-mind"
+  BOOK_PATH: "/opt/chess-books/UHO_Lichess_4852_v1.epd"
+  CONCURRENCY: "3" #! Standard_F4s_v2 (4 vCPU)
+
+jobs:
+  prepare-and-start-vm:
+    runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request &&
+       startsWith(github.event.comment.body, '/test') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    outputs:
+      test_ref: ${{ steps.params.outputs.test_ref }}
+      base_ref: ${{ steps.params.outputs.base_ref }}
+      pr_number: ${{ steps.params.outputs.pr_number }}
+      preset: ${{ steps.params.outputs.preset }}
+      rounds: ${{ steps.params.outputs.rounds }}
+    steps:
+      - name: Resolve branches and test preset
+        id: params
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PRESET="stc"
+          ROUNDS="10000"
+          PR_NUM=""
+
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            TEST_REF="${{ github.event.inputs.test_branch }}"
+            BASE_REF="${{ github.event.inputs.base_branch }}"
+            PRESET="${{ github.event.inputs.preset }}"
+            ROUNDS="${{ github.event.inputs.rounds }}"
+          elif [ "${{ github.event_name }}" == "pull_request" ]; then
+            TEST_REF="${{ github.event.pull_request.head.sha }}"
+            BASE_REF="${{ github.event.pull_request.base.ref }}"
+            PR_NUM="${{ github.event.pull_request.number }}"
+          elif [ "${{ github.event_name }}" == "issue_comment" ]; then
+            PR_NUM="${{ github.event.issue.number }}"
+            # Acknowledge the command with an eyes reaction
+            gh api "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content="eyes" || true
+
+            # Fetch PR branches and block external forks for runner security
+            PR_JSON=$(gh pr view "$PR_NUM" --repo "${{ github.repository }}" --json headRefOid,baseRefName,isCrossRepository)
+            IS_FORK=$(echo "$PR_JSON" | jq -r '.isCrossRepository')
+            if [ "$IS_FORK" == "true" ]; then
+              echo "Blocked: PR from external fork."
+              exit 1
+            fi
+            TEST_REF=$(echo "$PR_JSON" | jq -r '.headRefOid')
+            BASE_REF=$(echo "$PR_JSON" | jq -r '.baseRefName')
+
+            COMMENT="${{ github.event.comment.body }}"
+            if echo "$COMMENT" | grep -qi "quick"; then PRESET="quick"; fi
+            if echo "$COMMENT" | grep -qi "ltc"; then PRESET="ltc"; fi
+            if echo "$COMMENT" | grep -qi "fixed"; then PRESET="fixed"; ROUNDS="1000"; fi
+          fi
+
+          echo "test_ref=$TEST_REF" >> "$GITHUB_OUTPUT"
+          echo "base_ref=$BASE_REF" >> "$GITHUB_OUTPUT"
+          echo "pr_number=$PR_NUM" >> "$GITHUB_OUTPUT"
+          echo "preset=$PRESET" >> "$GITHUB_OUTPUT"
+          echo "rounds=$ROUNDS" >> "$GITHUB_OUTPUT"
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Start Azure Benchmark VM
+        run: |
+          az vm start --resource-group "$AZURE_RG" --name "$AZURE_VM"
+          # Wait briefly for the systemd actions-runner service to connect
+          sleep 15
+
+  run-fastchess:
+    needs: prepare-and-start-vm
+    runs-on: [self-hosted, linux, azure-chess]
+    timeout-minutes: 360 #! Max 6 hours per run
+    steps:
+      - name: Checkout NEW version
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-and-start-vm.outputs.test_ref }}
+          path: engine-new
+          clean: true
+
+      - name: Checkout BASE version
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-and-start-vm.outputs.base_ref }}
+          path: engine-base
+          clean: true
+
+      - name: Build both engines (Release + native CPU)
+        run: |
+          # --- ADJUST FOR YOUR BUILD SYSTEM (CMake / Make) ---
+          cmake -S engine-new -B build-new -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS="-O3 -march=native"
+          cmake --build build-new -j$(nproc)
+
+          cmake -S engine-base -B build-base -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS="-O3 -march=native"
+          cmake --build build-base -j$(nproc)
+
+          # Copy binaries to a common location (adjust executable name if needed)
+          cp build-new/astral-mind ./astral-new
+          cp build-base/astral-mind ./astral-base
+          chmod +x ./astral-new ./astral-base
+
+      - name: UCI Compliance Check
+        run: |
+          fastchess --compliance ./astral-new
+
+      - name: Run Fastchess Match
+        id: bench
+        run: |
+          PRESET="${{ needs.prepare-and-start-vm.outputs.preset }}"
+          ROUNDS="${{ needs.prepare-and-start-vm.outputs.rounds }}"
+
+          case "$PRESET" in
+            quick)
+              TC="4+0.04"
+              SPRT_ARGS="-sprt elo0=0 elo1=10 alpha=0.05 beta=0.05 model=normalized"
+              ;;
+            stc)
+              TC="8+0.08"
+              SPRT_ARGS="-sprt elo0=0 elo1=5 alpha=0.05 beta=0.05 model=normalized"
+              ;;
+            ltc)
+              TC="40+0.4"
+              SPRT_ARGS="-sprt elo0=0 elo1=3 alpha=0.05 beta=0.05 model=normalized"
+              ;;
+            fixed)
+              TC="8+0.08"
+              SPRT_ARGS=""
+              ;;
+          esac
+
+          echo "Running preset=$PRESET tc=$TC rounds=$ROUNDS (max $((ROUNDS * 2)) games)"
+
+          fastchess \
+            -engine cmd=./astral-new name=New \
+            -engine cmd=./astral-base name=Base \
+            -each tc="$TC" \
+            -openings file="$BOOK_PATH" format=epd order=random \
+            -rounds "$ROUNDS" -games 2 -repeat \
+            $SPRT_ARGS \
+            -resign movecount=3 score=600 \
+            -draw movenumber=34 movecount=8 score=20 \
+            -concurrency "$CONCURRENCY" \
+            -recover \
+            -report penta=true \
+            -ratinginterval 50 \
+            | tee fastchess_full.log
+
+          # Extract the final summary from the end of the log
+          tail -n 25 fastchess_full.log > summary_tail.txt
+
+          # Publish report to GitHub Actions Job Summary
+          {
+            echo "## Astral-Mind Benchmark (\`$PRESET\` | \`tc=$TC\`)"
+            echo "**New:** \`${{ needs.prepare-and-start-vm.outputs.test_ref }}\` vs **Base:** \`${{ needs.prepare-and-start-vm.outputs.base_ref }}\`"
+            echo '```text'
+            cat summary_tail.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post result comment to Pull Request
+        if: always() && needs.prepare-and-start-vm.outputs.pr_number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ needs.prepare-and-start-vm.outputs.pr_number }}
+          PRESET: ${{ needs.prepare-and-start-vm.outputs.preset }}
+          TEST_REF: ${{ needs.prepare-and-start-vm.outputs.test_ref }}
+          BASE_REF: ${{ needs.prepare-and-start-vm.outputs.base_ref }}
+        run: |
+          if [ -f summary_tail.txt ]; then
+            BODY=$(printf "### ♟️ Fastchess Benchmark Result (\`%s\`)\n\n**New:** \`%s\` vs **Base:** \`%s\`\n**Hardware:** Azure \`Standard_F4s_v2\` (concurrency=%s)\n\n\`\`\`text\n%s\n\`\`\`" \
+              "$PRESET" "$TEST_REF" "$BASE_REF" "$CONCURRENCY" "$(cat summary_tail.txt)")
+          else
+            BODY=$(printf "### ❌ Fastchess benchmark failed\n\nCheck the build or UCI compliance logs in the Actions tab.")
+          fi
+          gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "$BODY"
+
+  stop-vm:
+    needs: [prepare-and-start-vm, run-fastchess]
+    if: always() && needs.prepare-and-start-vm.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deallocate Azure Benchmark VM
+        run: |
+          az vm deallocate --resource-group "$AZURE_RG" --name "$AZURE_VM"

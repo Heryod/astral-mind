@@ -45,6 +45,8 @@ void makeUCImove(Position& pos, std::string m) {
 
 
 int main() {
+    std::cout.setf(std::ios::unitbuf);
+
     BuildCastlingMask();
     initHash();
     InitRookMasks();
