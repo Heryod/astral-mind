@@ -3,6 +3,7 @@
 #include "core/movegen.hpp"
 #include "eval/evaluation.hpp"
 #include <cstdint>
+#include <iostream>
 
 
 constexpr int INF = 32000;
@@ -45,6 +46,11 @@ int16_t Search(Position& pos, int depth, bool returnMove = false) {
         }
     }
 
-    if (returnMove) return bestMove;
+    if (returnMove) {
+        std::cout << "info depth " << depth
+                  << " score cp " << bestScore
+                  << " pv " << ToUci(bestMove) << "\n";
+        return bestMove;
+    }
     return bestScore;
 }
