@@ -95,7 +95,7 @@ inline constexpr bitboard BishopAttacks(int sq, bitboard occ) {
 }
 
 
-inline constexpr void BuildTable(int sq, ulong mask, int bits, bool isBishop) {
+inline  void BuildTable(int sq, bitboard mask, int bits, bool isBishop) {
     int n = 1 << bits;
     int offset = isBishop ? (512 * sq) : (4096 * sq);
     for (int idx = 0; idx < n; idx++) {
