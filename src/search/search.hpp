@@ -20,7 +20,7 @@ int16_t Search(Position& pos, int depth, bool returnMove = false) {
         if (pos._undoStack[i].Hash == pos.Hash)
             return 0;
 
-    if (depth == 0) return eval(pos);
+    if (depth == 0) return eval<WhiteToMove>(pos);
 
     move moves[256];
     move* end = Generate<WhiteToMove>(pos, moves);
