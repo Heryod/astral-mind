@@ -101,12 +101,12 @@ inline int16_t eval(Position& pos) {
 
         while (whiteBB) {
             int sq = PopLSB(whiteBB);
-            mgWhite += PSQT[i][sq ^ 56];
+            mgWhite += PSQT[i][sq];
         }
 
         while (blackBB) {
             int sq = PopLSB(blackBB);
-            mgBlack += PSQT[i][sq];
+            mgBlack += PSQT[i][sq ^ 56];
         }
     }
 
@@ -116,12 +116,12 @@ inline int16_t eval(Position& pos) {
     bitboard blackKingBB = pos.Pieces[11];
 
     int sq = PopLSB(whiteKingBB);
-    mgWhite += PSQT[5][sq ^ 56];
-    egWhite += PSQT[6][sq ^ 56];
+    mgWhite += PSQT[5][sq];
+    egWhite += PSQT[6][sq];
 
     sq = PopLSB(blackKingBB);
-    mgBlack += PSQT[5][sq];
-    egBlack += PSQT[6][sq];
+    mgBlack += PSQT[5][sq ^ 56];
+    egBlack += PSQT[6][sq ^ 56];
 
     // normalize phase
     phase = (phase * 256 + (TotalPhase / 2)) / TotalPhase;
@@ -129,11 +129,11 @@ inline int16_t eval(Position& pos) {
     if constexpr (WhiteToMove) {
         int opening = mgWhite - mgBlack;
         int endgame = egWhite - egBlack;
-        return ((opening * phase) + (endgame * (256 - phase))) / 256;
+        return ((opening * (256 - phase)) + (endgame * phase)) / 256;
     }
     else {
         int opening = mgBlack - mgWhite;
         int endgame = egBlack - egWhite;
-        return ((opening * phase) + (endgame * (256 - phase))) / 256;
+        return ((opening * (256 - phase)) + (endgame * phase)) / 256;
     }
 }
