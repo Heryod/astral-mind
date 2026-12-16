@@ -77,6 +77,10 @@ constexpr int16_t PSQT[7][64] = {
     }
 };
 
+
+constexpr int16_t material[5] = {100, 300, 330, 500, 900};
+
+
 // game phase
 // TODO: optimise below weights
 constexpr int16_t piecePhase[5] = {0, 1, 1, 2, 4}; // pawn, knight, bishop, rook, queen 
@@ -91,11 +95,15 @@ template <bool WhiteToMove>
 inline int16_t eval(Position& pos) {
     int mgWhite = 0, mgBlack = 0;
     int egWhite = 0, egBlack = 0;
+    int materialWhite = 0, materialBlack = 0;
     int phase = TotalPhase;
 
     for (int i=0; i<5; i++) {
         bitboard whiteBB = pos.Pieces[i];
         bitboard blackBB = pos.Pieces[6 + i];
+
+        materialWhite += __builtin_popcountll(whiteBB) * material[i];
+        materialBlack += __builtin_popcountll(blackBB) * material[i];
 
         phase -= (__builtin_popcountll(whiteBB) + __builtin_popcountll(blackBB)) * piecePhase[i];
 
@@ -129,11 +137,11 @@ inline int16_t eval(Position& pos) {
     if constexpr (WhiteToMove) {
         int opening = mgWhite - mgBlack;
         int endgame = egWhite - egBlack;
-        return ((opening * (256 - phase)) + (endgame * phase)) / 256;
+        return ((opening * (256 - phase)) + (endgame * phase)) / 256 + (materialWhite - materialBlack);
     }
     else {
         int opening = mgBlack - mgWhite;
         int endgame = egBlack - egWhite;
-        return ((opening * (256 - phase)) + (endgame * phase)) / 256;
+        return ((opening * (256 - phase)) + (endgame * phase)) / 256 + (materialBlack - materialWhite);
     }
 }
