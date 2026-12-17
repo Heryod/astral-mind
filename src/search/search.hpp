@@ -39,7 +39,7 @@ int16_t SearchBase(Position& pos, int depth, int& nodesChecked, move& mBack, boo
         return 0;
     }
 
-    if (depth == 0) return evalMaterial(pos);
+    if (depth == 0) return eval<WhiteToMove>(pos);
 
     move moves[256];
     move* end = Generate<WhiteToMove>(pos, moves);
@@ -98,7 +98,7 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
     }
 
     if (depth == 0) {
-        return evalMaterial(pos);
+        return eval<WhiteToMove>(pos);
     }
 
     move moves[256];
@@ -170,7 +170,7 @@ int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, int& no
     }
     
     if (depth == 0) {
-        return evalMaterial(pos);
+        return eval<WhiteToMove>(pos);
     }
 
     move moves[256];
@@ -263,7 +263,7 @@ int16_t SearchTT(Position& pos, int depth, int16_t alpha, int16_t beta, int& nod
     }
 
     if (depth == 0) {
-        int16_t score = evalMaterial(pos);
+        int16_t score = eval<WhiteToMove>(pos);
         transpositions.record(pos, depth, hashfEXACT, score, 0);
         return score;
     }
