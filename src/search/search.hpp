@@ -57,7 +57,7 @@ int16_t SearchBase(Position& pos, int depth, int& nodesChecked, move& mBack, boo
     move bestMove = moves[0];
 
     for (move* m = moves; m < end; ++m) {
-        if (returnMove) std::cout << "checking: " << ToUci(*m) << '\n';
+        // if (returnMove) std::cout << "checking: " << ToUci(*m) << '\n';
         nodesChecked++;
         pos.MakeMove<WhiteToMove>(*m);
         int score = -SearchBase<!WhiteToMove>(pos, depth - 1, nodesChecked, mBack);
@@ -70,8 +70,8 @@ int16_t SearchBase(Position& pos, int depth, int& nodesChecked, move& mBack, boo
     }
 
     if (returnMove) {
-        std::cout << "info func SearchBase "
-                  << "info depth " << depth
+        // std::cout << "info func SearchBase "
+           std::cout << "info depth " << depth
                   << " score cp " << bestScore
                   << " pv " << ToUci(bestMove) << "\n";
         // return bestMove;
@@ -86,7 +86,7 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
     
     // check 50 move rule
     if (pos.HalfmoveClock == 100)
-        return 0;
+    return 0;
 
     // check 3-fold repetition
     int repetitions = 0;
@@ -97,9 +97,7 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
         return 0;
     }
 
-    if (depth == 0) {
-        return eval<WhiteToMove>(pos);
-    }
+    if (depth == 0) return eval<WhiteToMove>(pos);
 
     move moves[256];
     move* end = Generate<WhiteToMove>(pos, moves);
@@ -138,8 +136,8 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
     }
 
     if (returnMove) {
-        std::cout << "info func Search "
-                  << "info depth " << depth
+        // std::cout << "info func Search "
+         std::cout << "info depth " << depth
                   << " score cp " << bestScore
                   << " pv " << ToUci(bestMove) << "\n";
         // return bestMove;
@@ -218,8 +216,8 @@ int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, int& no
     }
 
     if (returnMove) {
-        std::cout << "info fun SearchPVS " 
-                  << "info depth " << depth
+        // std::cout << "info fun SearchPVS " 
+            std::cout << "info depth " << depth
                   << " score cp " << bestScore
                   << " pv " << ToUci(bestMove) << "\n";
         // return bestMove;
@@ -322,8 +320,8 @@ int16_t SearchTT(Position& pos, int depth, int16_t alpha, int16_t beta, int& nod
    transpositions.record(pos, depth, hashf, bestScore, bestMove);
 
     if (returnMove) {
-        std::cout << "info func SearchTT "
-                  << "info depth " << depth
+        // std::cout << "info func SearchTT "
+        std::cout << "info depth " << depth
                   << " score cp " << bestScore
                   << " pv " << ToUci(bestMove) << "\n";
         mBack = bestMove;
