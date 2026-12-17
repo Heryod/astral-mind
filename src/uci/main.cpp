@@ -108,7 +108,6 @@ int main() {
         }
         else if (input.rfind("go", 0) == 0)
         {
-            // move bestMove = pos.WhiteToMove ? Search<true>(pos, 5, -INF, INF,  true) : Search<false>(pos, 5, -INF, INF,  true);  
             int depth = 3;
             move bestMove = pos.WhiteToMove ? Searcher<true>(pos, depth, true, -INF, INF) : Searcher<false>(pos, depth, true, -INF, INF);
             std::cout << "bestmove " << ToUci(bestMove) << "\n";

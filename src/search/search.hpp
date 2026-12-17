@@ -58,7 +58,7 @@ int16_t SearchBase(Position& pos, int depth, int& nodesChecked, move& mBack, boo
 
     for (move* m = moves; m < end; ++m) {
         // if (returnMove) std::cout << "checking: " << ToUci(*m) << '\n';
-        nodesChecked++;
+        // nodesChecked++;
         pos.MakeMove<WhiteToMove>(*m);
         int score = -SearchBase<!WhiteToMove>(pos, depth - 1, nodesChecked, mBack);
         pos.UnmakeMove<WhiteToMove>(*m);
@@ -116,7 +116,7 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
 
 
     for (move* m = moves; m < end; ++m) {
-        nodesChecked++;
+        // nodesChecked++;
         pos.MakeMove<WhiteToMove>(*m);
         int score = -Search<!WhiteToMove>(pos, depth - 1, -beta, -alpha, nodesChecked, mBack);
         pos.UnmakeMove<WhiteToMove>(*m);
@@ -128,6 +128,9 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
         }
         if (score > alpha) {
             alpha = score;
+        }
+        if (returnMove) {
+            mBack = bestMove;
         }
         if (alpha >= beta) {
             //return beta; //fail-hard
@@ -157,7 +160,6 @@ int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, int& no
     if (pos.HalfmoveClock == 100)
         return 0;
 
-    // check 2-fold repetition
     // check 3-fold repetition
     int repetitions = 0;
     for (int i = pos.ply - 2; i >= pos.LastIrreversiblePLY; i -= 2)
@@ -167,9 +169,7 @@ int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, int& no
         return 0;
     }
     
-    if (depth == 0) {
-        return eval<WhiteToMove>(pos);
-    }
+    if (depth == 0) return eval<WhiteToMove>(pos);
 
     move moves[256];
     move* end = Generate<WhiteToMove>(pos, moves);
@@ -187,7 +187,7 @@ int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, int& no
     move bestMove = moves[0];
 
     for (move* m = moves; m < end; ++m) {
-        nodesChecked++;
+        // nodesChecked++;
         pos.MakeMove<WhiteToMove>(*m);
         int score;
         if (fFoundPv) {
@@ -208,6 +208,9 @@ int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, int& no
         }
         if (score > alpha) {
             alpha = score;
+        }
+        if (returnMove) {
+            mBack = bestMove;
         }
         if (alpha >= beta) {
             //return beta; //fail-hard
@@ -307,14 +310,16 @@ int16_t SearchTT(Position& pos, int depth, int16_t alpha, int16_t beta, int& nod
             //return beta; //fail-hard
             return bestScore; //fail-soft
         }
-
+        if (returnMove) {
+            mBack = bestMove;
+        }
         if (score > alpha) {
             fFoundPv = true;
             hashf = hashfEXACT;
             alpha = score;
         }
 
-        if (returnMove) std::cout << ToUci(*m) << ' ' << score << '\n';
+        // if (returnMove) std::cout << ToUci(*m) << ' ' << score << '\n';
    }
 
    transpositions.record(pos, depth, hashf, bestScore, bestMove);
