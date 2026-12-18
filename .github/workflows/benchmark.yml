@@ -201,7 +201,7 @@ jobs:
             -openings file="$BOOK_PATH" format=epd order=random \
             -rounds "$ROUNDS" -games 2 -repeat \
             $SPRT_ARGS \
-            -resign movecount=3 score=600 \
+            # -resign movecount=3 score=600 \
             # -draw movenumber=34 movecount=8 score=20 \
             -concurrency "$CONCURRENCY" \
             -recover \
