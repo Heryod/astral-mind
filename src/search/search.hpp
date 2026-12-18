@@ -109,7 +109,7 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
         return 0; // stalemate
     }
 
-    // moveOrderingSimple(moves, end);
+    moveOrderingSimple(moves, end);
 
     int16_t bestScore = -INF;
     move bestMove = moves[0];
