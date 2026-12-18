@@ -109,7 +109,7 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
         return 0; // stalemate
     }
 
-    moveOrderingSimple(moves, end);
+    // moveOrderingSimple(moves, end);
 
     int16_t bestScore = -INF;
     move bestMove = moves[0];
@@ -181,7 +181,7 @@ int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, int& no
         return 0; // stalemate
     }
 
-    moveOrderingSimple(moves, end);
+    // moveOrderingSimple(moves, end);
 
     int16_t bestScore = -INF;
     move bestMove = moves[0];
@@ -345,8 +345,8 @@ move Searcher(Position& pos, int maxdepth, bool returnMove = false, int16_t alph
     int nC = 0;
     move best = 0, bestTest = 0;
     // int16_t score = SearchBase<WhiteToMove>(pos, maxdepth, nC, best, returnMove); //Pure min-max search
-    int16_t score = Search<WhiteToMove>(pos, maxdepth, alpha, beta, nC, best, returnMove); //alpha beta pruning
-    // int16_t score = SearchPVS<WhiteToMove>(pos, maxdepth, alpha, beta, nC, best, returnMove); // Principal Variation Search
+    // int16_t score = Search<WhiteToMove>(pos, maxdepth, alpha, beta, nC, best, returnMove); //alpha beta pruning
+    int16_t score = SearchPVS<WhiteToMove>(pos, maxdepth, alpha, beta, nC, best, returnMove); // Principal Variation Search
     // int16_t score = SearchTT<WhiteToMove>(pos, maxdepth, alpha, beta, nC, best,  returnMove); //Transposition Table alpha-beta pruning
     
     // DEBUG -  CHECK CORRECTNESS FOR DETERMINISTIC EVAL FUNCTIONS
