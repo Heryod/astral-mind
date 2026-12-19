@@ -335,8 +335,8 @@ move Searcher(Position& pos, int maxdepth, bool returnMove = false, int16_t alph
 
     move best = 0, bestTest = 0;
     // int16_t score = SearchBase<WhiteToMove>(pos, maxdepth, best, returnMove); //Pure min-max search
-    int16_t score = Search<WhiteToMove>(pos, maxdepth, alpha, beta, best, returnMove); //alpha beta pruning
-    // int16_t score = SearchPVS<WhiteToMove>(pos, maxdepth, alpha, beta, best, returnMove); // Principal Variation Search
+    // int16_t score = Search<WhiteToMove>(pos, maxdepth, alpha, beta, best, returnMove); //alpha beta pruning
+    int16_t score = SearchPVS<WhiteToMove>(pos, maxdepth, alpha, beta, best, returnMove); // Principal Variation Search
     // int16_t score = SearchTT<WhiteToMove>(pos, maxdepth, alpha, beta, best,  returnMove); //Transposition Table alpha-beta pruning
     
     // DEBUG -  CHECK CORRECTNESS FOR DETERMINISTIC EVAL FUNCTIONS
