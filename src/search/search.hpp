@@ -25,7 +25,7 @@ inline void moveOrderingSimple(move* begin, move* end) noexcept {
 
 
 template<bool WhiteToMove>
-int16_t SearchBase(Position& pos, int depth, int& nodesChecked, move& mBack, bool returnMove = false) {
+int16_t SearchBase(Position& pos, int depth, move& mBack, bool returnMove = false) {
     // check 50 move rule
     if (pos.HalfmoveClock == 100)
         return 0;
@@ -56,11 +56,9 @@ int16_t SearchBase(Position& pos, int depth, int& nodesChecked, move& mBack, boo
     int16_t bestScore = -INF;
     move bestMove = moves[0];
 
-    for (move* m = moves; m < end; ++m) {
-        // if (returnMove) std::cout << "checking: " << ToUci(*m) << '\n';
-        // nodesChecked++;
+    for (move* m = moves; m < end; ++m) {        
         pos.MakeMove<WhiteToMove>(*m);
-        int score = -SearchBase<!WhiteToMove>(pos, depth - 1, nodesChecked, mBack);
+        int score = -SearchBase<!WhiteToMove>(pos, depth - 1, mBack);
         pos.UnmakeMove<WhiteToMove>(*m);
 
         if (score > bestScore) {
@@ -70,7 +68,6 @@ int16_t SearchBase(Position& pos, int depth, int& nodesChecked, move& mBack, boo
     }
 
     if (returnMove) {
-        // std::cout << "info func SearchBase "
            std::cout << "info depth " << depth
                   << " score cp " << bestScore
                   << " pv " << ToUci(bestMove) << "\n";
@@ -82,7 +79,7 @@ int16_t SearchBase(Position& pos, int depth, int& nodesChecked, move& mBack, boo
 }
 
 template<bool WhiteToMove>
-int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodesChecked, move& mBack, bool returnMove = false) { //alpha beta pruning
+int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, move& mBack, bool returnMove = false) { //alpha beta pruning
     
     // check 50 move rule
     if (pos.HalfmoveClock == 100)
@@ -116,9 +113,9 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
 
 
     for (move* m = moves; m < end; ++m) {
-        // nodesChecked++;
+        
         pos.MakeMove<WhiteToMove>(*m);
-        int score = -Search<!WhiteToMove>(pos, depth - 1, -beta, -alpha, nodesChecked, mBack);
+        int score = -Search<!WhiteToMove>(pos, depth - 1, -beta, -alpha, mBack);
         pos.UnmakeMove<WhiteToMove>(*m);
 
 
@@ -139,7 +136,6 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
     }
 
     if (returnMove) {
-        // std::cout << "info func Search "
          std::cout << "info depth " << depth
                   << " score cp " << bestScore
                   << " pv " << ToUci(bestMove) << "\n";
@@ -151,88 +147,88 @@ int16_t Search(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodes
     return bestScore;
 }
 
-// template<bool WhiteToMove>
-// int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodesChecked, move& mBack, bool returnMove = false) { //principal variation depth
+template<bool WhiteToMove>
+int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, move& mBack, bool returnMove = false) { //principal variation depth
 
-//     bool fFoundPv = false;
+    bool fFoundPv = false;
 
-//     // check 50 move rule
-//     if (pos.HalfmoveClock == 100)
-//         return 0;
+    // check 50 move rule
+    if (pos.HalfmoveClock == 100)
+        return 0;
 
-//     // check 3-fold repetition
-//     int repetitions = 0;
-//     for (int i = pos.ply - 2; i >= pos.LastIrreversiblePLY; i -= 2)
-//         if (pos._undoStack[i].Hash == pos.Hash)
-//             repetitions += 1;
-//     if (repetitions >= 2){
-//         return 0;
-//     }
+    // check 3-fold repetition
+    int repetitions = 0;
+    for (int i = pos.ply - 2; i >= pos.LastIrreversiblePLY; i -= 2)
+        if (pos._undoStack[i].Hash == pos.Hash)
+            repetitions += 1;
+    if (repetitions >= 2){
+        return 0;
+    }
     
-//     if (depth == 0) return eval<WhiteToMove>(pos);
+    if (depth == 0) return eval<WhiteToMove>(pos);
 
-//     move moves[256];
-//     move* end = Generate<WhiteToMove>(pos, moves);
+    move moves[256];
+    move* end = Generate<WhiteToMove>(pos, moves);
 
-//     if (end == moves) { // no valid moves
-//         if (pos.Pieces[WhiteToMove ? WhiteKing : BlackKing] & pos.kingDanger) { // checkmate
-//             return -INF + pos.ply;
-//         }
-//         return 0; // stalemate
-//     }
+    if (end == moves) { // no valid moves
+        if (pos.Pieces[WhiteToMove ? WhiteKing : BlackKing] & pos.kingDanger) { // checkmate
+            return -INF + pos.ply;
+        }
+        return 0; // stalemate
+    }
 
-//     // moveOrderingSimple(moves, end);
+    moveOrderingSimple(moves, end);
 
-//     int16_t bestScore = -INF;
-//     move bestMove = moves[0];
+    int16_t bestScore = -INF;
+    move bestMove = moves[0];
 
-//     for (move* m = moves; m < end; ++m) {
-//         // nodesChecked++;
-//         pos.MakeMove<WhiteToMove>(*m);
-//         int score;
-//         if (fFoundPv) {
-//             score = -SearchPVS<!WhiteToMove>(pos, depth - 1, -alpha - 1, -alpha, nodesChecked, mBack);
+    for (move* m = moves; m < end; ++m) {
+        
+        pos.MakeMove<WhiteToMove>(*m);
+        int score;
+        if (fFoundPv) {
+            score = -SearchPVS<!WhiteToMove>(pos, depth - 1, -alpha - 1, -alpha, mBack);
 
-//             if ((score> alpha) && (score < beta)) // Check for failure.
+            if ((score> alpha) && (score < beta)) // Check for failure.
 
-//                 score = -SearchPVS<!WhiteToMove>(pos, depth - 1, -beta, -alpha, nodesChecked, mBack);
-//         }
-//         else {
-//             score = -SearchPVS<!WhiteToMove>(pos, depth - 1, -beta, -alpha, nodesChecked, mBack);
-//         }
-//         pos.UnmakeMove<WhiteToMove>(*m);
+                score = -SearchPVS<!WhiteToMove>(pos, depth - 1, -beta, -alpha, mBack);
+        }
+        else {
+            score = -SearchPVS<!WhiteToMove>(pos, depth - 1, -beta, -alpha, mBack);
+        }
+        pos.UnmakeMove<WhiteToMove>(*m);
 
-//          if (score > bestScore) {
-//             bestScore = score;
-//             bestMove = *m;
-//         }
-//         if (score > alpha) {
-//             alpha = score;
-//         }
-//         if (returnMove) {
-//             mBack = bestMove;
-//         }
-//         if (alpha >= beta) {
-//             //return beta; //fail-hard
-//             return bestScore; //fail-soft
-//         }
-//     }
+         if (score > bestScore) {
+            bestScore = score;
+            bestMove = *m;
+        }
+        if (score > alpha) {
+            alpha = score;
+            fFoundPv = true;
+        }
+        if (returnMove) {
+            mBack = bestMove;
+        }
+        if (alpha >= beta) {
+            //return beta; //fail-hard
+            return bestScore; //fail-soft
+        }
+    }
 
-//     if (returnMove) {
-//         // std::cout << "info fun SearchPVS " 
-//             std::cout << "info depth " << depth
-//                   << " score cp " << bestScore
-//                   << " pv " << ToUci(bestMove) << "\n";
-//         // return bestMove;
-//         mBack = bestMove;
-//         return bestScore;
-//     }
-//     //return alpha for fail-hard
-//     return bestScore;
-// }
+    if (returnMove) {
+            std::cout << "info depth " << depth
+                  << " score cp " << bestScore
+                  << " pv " << ToUci(bestMove) << "\n";
+        // return bestMove;
+        mBack = bestMove;
+        return bestScore;
+    }
+    //return alpha for fail-hard
+    return bestScore;
+}
 
 template<bool WhiteToMove>
-int16_t SearchTT(Position& pos, int depth, int16_t alpha, int16_t beta, int& nodesChecked, move& mBack, bool returnMove = false) { //principal variation depth
+int16_t SearchTT(Position& pos, int depth, int16_t alpha, int16_t beta, move& mBack, bool returnMove = false) { //principal variation depth
 
     // std::cout << depth << '\n';
 
@@ -291,14 +287,14 @@ int16_t SearchTT(Position& pos, int depth, int16_t alpha, int16_t beta, int& nod
         pos.MakeMove<WhiteToMove>(*m);
         // int score;
         // if (fFoundPv) {
-        //     score = -SearchTT<!WhiteToMove>(pos, depth - 1, -alpha - 1, -alpha, nodesChecked, mBack);
+        //     score = -SearchTT<!WhiteToMove>(pos, depth - 1, -alpha - 1, -alpha, mBack);
         //     if ((score > alpha) && (score < beta)) // Check for failure.
-        //         score = -SearchTT<!WhiteToMove>(pos, depth - 1, -beta, -alpha, nodesChecked, mBack);
+        //         score = -SearchTT<!WhiteToMove>(pos, depth - 1, -beta, -alpha, mBack);
         // }
         // else {
-        //     score = -SearchTT<!WhiteToMove>(pos, depth - 1, -beta, -alpha, nodesChecked, mBack);
+        //     score = -SearchTT<!WhiteToMove>(pos, depth - 1, -beta, -alpha, mBack);
         // }
-        int score = -SearchTT<!WhiteToMove>(pos, depth - 1, -beta, -alpha, nodesChecked, mBack);
+        int score = -SearchTT<!WhiteToMove>(pos, depth - 1, -beta, -alpha, mBack);
         pos.UnmakeMove<WhiteToMove>(*m);
 
         if (score > bestScore) {
@@ -326,7 +322,6 @@ int16_t SearchTT(Position& pos, int depth, int16_t alpha, int16_t beta, int& nod
    transpositions.record(pos, depth, hashf, bestScore, bestMove);
 
     if (returnMove) {
-        // std::cout << "info func SearchTT "
         std::cout << "info depth " << depth
                   << " score cp " << bestScore
                   << " pv " << ToUci(bestMove) << "\n";
@@ -343,16 +338,14 @@ move Searcher(Position& pos, int maxdepth, bool returnMove = false, int16_t alph
     
     transpositions.clear();
 
-    int nC = 0;
     move best = 0, bestTest = 0;
-    // int16_t score = SearchBase<WhiteToMove>(pos, maxdepth, nC, best, returnMove); //Pure min-max search
-    int16_t score = Search<WhiteToMove>(pos, maxdepth, alpha, beta, nC, best, returnMove); //alpha beta pruning
-    // int16_t score = SearchPVS<WhiteToMove>(pos, maxdepth, alpha, beta, nC, best, returnMove); // Principal Variation Search
-    // int16_t score = SearchTT<WhiteToMove>(pos, maxdepth, alpha, beta, nC, best, returnMove); //Transposition Table alpha-beta pruning
+    // int16_t score = SearchBase<WhiteToMove>(pos, maxdepth, best, returnMove); //Pure min-max search
+    // int16_t score = Search<WhiteToMove>(pos, maxdepth, alpha, beta, best, returnMove); //alpha beta pruning
+    int16_t score = SearchPVS<WhiteToMove>(pos, maxdepth, alpha, beta, best, returnMove); // Principal Variation Search
+    // int16_t score = SearchTT<WhiteToMove>(pos, maxdepth, alpha, beta, best, returnMove); //Transposition Table alpha-beta pruning
     
     // DEBUG -  CHECK CORRECTNESS FOR DETERMINISTIC EVAL FUNCTIONS
-    // std::cout << "nodes checked: " << nC << '\n';
-    // if (SearchBase<WhiteToMove>(pos, maxdepth, nC, bestTest, returnMove) != score){ 
+    // if (SearchBase<WhiteToMove>(pos, maxdepth, bestTest, returnMove) != score){ 
     //     std:: cout << "something is fucked up" << '\n';
     // }
 
