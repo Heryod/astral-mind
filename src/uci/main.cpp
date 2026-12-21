@@ -7,6 +7,7 @@
 #include "core/movegen.hpp"
 #include "core/position.hpp"
 #include "search/search.hpp"
+#include "search/transpositionTable.hpp"
 
 #include <iostream>
 #include <sstream>
@@ -57,6 +58,7 @@ int main() {
     InitKing();
     InitPawn();
     BuildSquaresBetween();
+    transpositions.clear();
 
     std::string input;
     std::stringstream ss;
@@ -108,8 +110,10 @@ int main() {
         }
         else if (input.rfind("go", 0) == 0)
         {
-            move bestMove = pos.WhiteToMove ? Search<true>(pos, 3, true) : Search<false>(pos, 3, true);
+            int depth = 6;
+            move bestMove = pos.WhiteToMove ? Searcher<true>(pos, depth, true, -INF, INF) : Searcher<false>(pos, depth, true, -INF, INF);
             std::cout << "bestmove " << ToUci(bestMove) << "\n";
+            // std::cout << "ended search" << '\n';
         }
         else if (input == "d")
         {
