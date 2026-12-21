@@ -184,12 +184,10 @@ int16_t SearchPVS(Position& pos, int depth, int16_t alpha, int16_t beta, move& m
     for (move* m = moves; m < end; ++m) {
         
         pos.MakeMove<WhiteToMove>(*m);
-        int score;
+        int16_t score;
         if (fFoundPv) {
             score = -SearchPVS<!WhiteToMove>(pos, depth - 1, -alpha - 1, -alpha, mBack);
-
-            if ((score> alpha) && (score < beta)) // Check for failure.
-
+            if ((score > alpha) && (score < beta)) // Check for failure.
                 score = -SearchPVS<!WhiteToMove>(pos, depth - 1, -beta, -alpha, mBack);
         }
         else {
@@ -331,7 +329,7 @@ int16_t SearchTT(Position& pos, int depth, int16_t alpha, int16_t beta, move& mB
 template<bool WhiteToMove>
 move Searcher(Position& pos, int maxdepth, bool returnMove = false, int16_t alpha = -INF, int16_t beta = INF){
     
-    transpositions.clear();
+    // transpositions.clear();
 
     move best = 0, bestTest = 0;
     // int16_t score = SearchBase<WhiteToMove>(pos, maxdepth, best, returnMove); //Pure min-max search

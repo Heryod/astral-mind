@@ -7,6 +7,7 @@
 #include "core/movegen.hpp"
 #include "core/position.hpp"
 #include "search/search.hpp"
+#include "search/transpositionTable.hpp"
 
 #include <iostream>
 #include <sstream>
@@ -57,6 +58,7 @@ int main() {
     InitKing();
     InitPawn();
     BuildSquaresBetween();
+    transpositions.clear();
 
     std::string input;
     std::stringstream ss;

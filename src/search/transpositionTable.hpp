@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 constexpr uint16_t hashfEXACT = 0;
 constexpr uint16_t hashfALPHA = 1;
@@ -47,7 +48,7 @@ struct TT {
 };
 
 struct Transpositions {
-    static constexpr int SIZE = 16;
+    static constexpr int SIZE = 26;
     static constexpr size_t COUNT = size_t{ 1 } << SIZE;
     static constexpr size_t MASK = COUNT - 1;
 
@@ -58,9 +59,7 @@ struct Transpositions {
     }
 
     constexpr void clear() noexcept {
-        for (size_t i = 0; i < COUNT; ++i) {
-            Entries[i] = TT{};
-        }
+        std::memset(Entries, 0, sizeof(Entries));
     }
 
     void record(const Position& pos, uint16_t depth, uint16_t flag, int16_t score, move bestMove = 0) noexcept {
