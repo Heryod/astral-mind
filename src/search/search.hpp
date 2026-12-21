@@ -20,7 +20,7 @@ constexpr inline bool compMove(const move& a, const move& b)
 }
 
 inline void moveOrderingSimple(move* begin, move* end) noexcept {
-    std::sort(begin, end, compMove);
+    std::partition(begin, end, [](move m) { return IsCapture(m); });
 }
 
 
