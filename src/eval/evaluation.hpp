@@ -83,12 +83,13 @@ constexpr int16_t material[5] = {100, 300, 330, 500, 900};
 
 // game phase
 // TODO: optimise below weights
-constexpr int16_t piecePhase[5] = {0, 1, 1, 2, 4}; // pawn, knight, bishop, rook, queen 
-constexpr int16_t TotalPhase = piecePhase[0]*16
-                             + piecePhase[1]*4
-                             + piecePhase[2]*4
-                             + piecePhase[3]*4
-                             + piecePhase[4]*2;
+inline int16_t piecePhase[5] = {0, 1, 1, 2, 4}; // pawn, knight, bishop, rook, queen 
+
+inline int16_t getTotalPhase() {
+    return piecePhase[0]*16 + piecePhase[1]*4 + piecePhase[2]*4 + piecePhase[3]*4 + piecePhase[4]*2;
+}
+
+inline int16_t TotalPhase = getTotalPhase();
 
 
 template <bool WhiteToMove>
