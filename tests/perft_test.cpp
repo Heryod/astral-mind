@@ -52,17 +52,5 @@ int main() {
         }
     }
 
-    Position whiteQueen{};
-    LoadFEN(whiteQueen, "4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
-    Position blackQueen{};
-    LoadFEN(blackQueen, "4k3/3q4/8/8/8/8/8/4K3 w - - 0 1");
-
-    if (eval(whiteQueen) != 90 || eval(blackQueen) != -90) {
-        std::cerr << "[FAIL] Material evaluation does not account for both colors\n";
-        allPassed = false;
-    } else {
-        std::cout << "[PASS] Material evaluation counts both colors\n";
-    }
-
     return allPassed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

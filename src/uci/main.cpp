@@ -68,8 +68,37 @@ int main() {
         if (input == "uci")
         {
             std::cout << "id name Astral-Mind\n";
-            std::cout << "id author AI10101\n";
+            std::cout << "id author AI10101\n\n";
+            std::cout << "option name PhaseWeightPawn type string default 0.0\n";
+            std::cout << "option name PhaseWeightKnight type string default 1.0\n";
+            std::cout << "option name PhaseWeightBishop type string default 1.0\n";
+            std::cout << "option name PhaseWeightRook type string default 2.0\n";
+            std::cout << "option name PhaseWeightQueen type string default 4.0\n";
             std::cout << "uciok\n";
+        }
+        else if (input.rfind("setoption", 0) == 0)
+        {
+            ss.clear();
+            ss.str(input);
+
+            std::string temp;
+
+            ss >> temp; // setoption
+            ss >> temp; // name
+            
+            std::string name; ss >> name;
+
+            ss >> temp; // value
+
+            std::string value; ss >> value;
+
+            if (name == "PhaseWeightPawn") piecePhase[0] = std::stod(value);
+            else if (name == "PhaseWeightKnight") piecePhase[0] = std::stod(value);
+            else if (name == "PhaseWeightBishop") piecePhase[0] = std::stod(value);
+            else if (name == "PhaseWeightRook") piecePhase[0] = std::stod(value);
+            else if (name == "PhaseWeightQueen") piecePhase[0] = std::stod(value);
+
+            TotalPhase = getTotalPhase();
         }
         else if (input == "isready")
         {

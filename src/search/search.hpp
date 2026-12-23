@@ -15,19 +15,21 @@ int16_t Search(Position& pos, int depth, bool returnMove = false) {
     if (pos.HalfmoveClock == 100)
         return 0;
 
-    // check 2-fold repetition
+    // check 3-fold repetition
+    int repetitions = 0;
     for (int i = pos.ply - 2; i >= pos.LastIrreversiblePLY; i -= 2)
         if (pos._undoStack[i].Hash == pos.Hash)
-            return 0;
+            repetitions += 1;
+    if (repetitions >= 2) return 0;
 
-    if (depth == 0) return eval(pos);
+    if (depth == 0) return eval<WhiteToMove>(pos);
 
     move moves[256];
     move* end = Generate<WhiteToMove>(pos, moves);
 
     if (end == moves) { // no valid moves
         if (pos.Pieces[WhiteToMove ? WhiteKing : BlackKing] & pos.kingDanger) { // checkmate
-            return -INF;
+            return -INF + pos.ply;
         }
         return 0; // stalemate
     }
